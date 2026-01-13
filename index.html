@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Alphabet Shooter Game</title>
+    <style>
+        body { margin: 0; background: #222; color: white; font-family: Arial, sans-serif; overflow: hidden; text-align: center; }
+        canvas { background: #000; display: block; margin: 0 auto; border: 2px solid #444; }
+        .ui { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); pointer-events: none; width: 100%; }
+        #gameOver { display: none; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background: rgba(0,0,0,0.8); padding: 20px; border-radius: 10px; }
+    </style>
+</head>
+<body>
+
+    <div class="ui">
+        <h1>Alphabet Shooter</h1>
+        <p>Score: <span id="score">0</span> | Time: <span id="timer">60</span>s</p>
+    </div>
+
+    <div id="gameOver">
+        <h2>Game Over!</h2>
+        <p>Your Final Score: <span id="finalScore">0</span></p>
+        <button onclick="location.reload()">Play Again</button>
+    </div>
+
+    <canvas id="gameCanvas"></canvas>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const scoreElement = document.getElementById('score');
+        const timerElement = document.getElementById('timer');
+        const gameOverScreen = document.getElementById('gameOver');
+        const finalScoreElement = document.getElementById('finalScore');
+
+        canvas.width = 800;
+        canvas.height = 600;
+
+        // Game State
+        let score = 0;
+        let timeLeft = 60;
+        let isGameOver = false;
+        const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+        
+        // Player
+        const player = {
+            x: canvas.width / 2 - 25,
+            y: canvas.height - 50,
+            width: 50,
+            height: 20,
+            speed: 7,
+            dx: 0
+        };
+
+        // Arrays for entities
+        let targets = [];
+        let bullets = [];
+
+        // Keyboard Controls
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowLeft') player.dx = -player.speed;
+            if (e.key === 'ArrowRight') player.dx = player.speed;
+            if (e.key === ' ' && !isGameOver) shoot();
+        });
+
+        document.addEventListener('keyup', (e) => {
+            if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') player.dx = 0;
+        });
+
+        function shoot() {
+            bullets.push({ x: player.x + player.width / 2 - 2, y: player.y, speed: 10 });
+        }
+
+        function spawnTarget() {
+            if (isGameOver) return;
+            const isBomb = Math.random() < 0.2; // 20% chance to be a bomb
+            const char = isBomb ? "💣" : letters[Math.floor(Math.random() * letters.length)];
+            targets.push({
+                x: Math.random() * (canvas.width - 30),
+                y: -30,
+                text: char,
+                isBomb: isBomb,
+                speed: 1 + Math.random() * 2
+            });
+            setTimeout(spawnTarget, 800);
+        }
+
+        function update() {
+            if (isGameOver) return;
+
+            // Move Player
+            player.x += player.dx;
+            if (player.x < 0) player.x = 0;
+            if (player.x + player.width > canvas.width) player.x = canvas.width - player.width;
+
+            // Move Bullets
+            bullets.forEach((b, bIdx) => {
+                b.y -= b.speed;
+                if (b.y < 0) bullets.splice(bIdx, 1);
+            });
+
+            // Move Targets
+            targets.forEach((t, tIdx) => {
+                t.y += t.speed;
+                if (t.y > canvas.height) targets.splice(tIdx, 1);
+
+                // Collision Detection
+                bullets.forEach((b, bIdx) => {
+                    if (b.x > t.x && b.x < t.x + 30 && b.y > t.y && b.y < t.y + 30) {
+                        if (t.isBomb) {
+                            score -= 3;
+                        } else {
+                            score += 1;
+                        }
+                        targets.splice(tIdx, 1);
+                        bullets.splice(bIdx, 1);
+                        scoreElement.innerText = score;
+                    }
+                });
+            });
+        }
+
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Draw Player (Tank)
+            ctx.fillStyle = "#00ff00";
+            ctx.fillRect(player.x, player.y, player.width, player.height);
+            ctx.fillRect(player.x + 20, player.y - 10, 10, 10);
+
+            // Draw Bullets
+            ctx.fillStyle = "yellow";
+            bullets.forEach(b => ctx.fillRect(b.x, b.y, 4, 10));
+
+            // Draw Targets
+            ctx.font = "24px Arial";
+            targets.forEach(t => {
+                ctx.fillStyle = t.isBomb ? "red" : "white";
+                ctx.fillText(t.text, t.x, t.y);
+            });
+
+            requestAnimationFrame(() => {
+                update();
+                draw();
+            });
+        }
+
+        // Timer Function
+        const timerInterval = setInterval(() => {
+            if (timeLeft > 0) {
+                timeLeft--;
+                timerElement.innerText = timeLeft;
+            } else {
+                endGame();
+            }
+        }, 1000);
+
+        function endGame() {
+            isGameOver = true;
+            clearInterval(timerInterval);
+            gameOverScreen.style.display = 'block';
+            finalScoreElement.innerText = score;
+        }
+
+        // Start Game
+        spawnTarget();
+        draw();
+    </script>
+</body>
+</html>
